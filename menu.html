@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chopati Menu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white min-h-screen p-4">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-center text-orange-600">Chopati Menu 🍲</h1>
+    <p class="text-gray-700 text-center">Table No: <span id="tableNumber" class="font-semibold"></span></p>
+  </div>
+
+  <div id="menu" class="space-y-6">
+    <!-- Menu will be injected here -->
+  </div>
+
+  <div class="fixed bottom-4 left-0 right-0 flex justify-center">
+    <a href="cart.html" class="bg-orange-500 text-white px-6 py-3 rounded-full shadow-lg hover:bg-orange-600">
+      Go to Cart
+    </a>
+  </div>
+
+  <script>
+  const tableNum = localStorage.getItem("tableNumber") || "-";
+  document.getElementById("tableNumber").textContent = tableNum;
+
+  // Stall mapping based on category
+  const stallMap = {
+    "Chaat": "chatwala",
+    "Drinks": "vikas",
+    "South Indian": "ramu"
+  };
+
+  const menuData = [
+    {
+      category: "Chaat",
+      items: [
+        { name: "Pani Puri", price: 30 },
+        { name: "Bhel Puri", price: 40 }
+      ]
+    },
+    {
+      category: "Drinks",
+      items: [
+        { name: "Masala Soda", price: 25 },
+        { name: "Cold Coffee", price: 50 }
+      ]
+    },
+    {
+      category: "South Indian",
+      items: [
+        { name: "Dosa", price: 60 },
+        { name: "Idli Sambar", price: 50 }
+      ]
+    }
+  ];
+
+  const menuContainer = document.getElementById("menu");
+
+  menuData.forEach(section => {
+    const sectionDiv = document.createElement("div");
+    sectionDiv.innerHTML = `<h2 class="text-xl font-bold text-gray-800 mb-2">${section.category}</h2>`;
+
+    section.items.forEach(item => {
+      const itemDiv = document.createElement("div");
+      itemDiv.className = "flex justify-between items-center border-b py-2";
+      itemDiv.innerHTML = `
+        <div>
+          <p class="text-lg font-medium">${item.name}</p>
+          <p class="text-sm text-gray-500">₹${item.price}</p>
+        </div>
+        <button onclick='addToCart("${item.name}", ${item.price}, "${section.category}")' class="bg-green-500 text-white px-4 py-1 rounded-full text-sm hover:bg-green-600">
+          Add
+        </button>
+      `;
+      sectionDiv.appendChild(itemDiv);
+    });
+
+    menuContainer.appendChild(sectionDiv);
+  });
+
+  function addToCart(name, price, category) {
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+    const stall = stallMap[category] || "unknown";
+
+    const index = cart.findIndex(item => item.name === name && item.stall === stall);
+    if (index > -1) {
+      cart[index].quantity += 1;
+    } else {
+      cart.push({ name, price, quantity: 1, stall });
+    }
+
+    localStorage.setItem("cart", JSON.stringify(cart));
+    alert(`${name} added to cart for stall ${stall}!`);
+  }
+  </script>
+</body>
+</html>

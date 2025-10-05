@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Cart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDKs -->
+  <script type="module">
+    // Firebase config
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDJfLljKDcYlGoMODIOLQKbp0vpxsHjupc",
+      authDomain: "chopati-khana.firebaseapp.com",
+      projectId: "chopati-khana",
+      storageBucket: "chopati-khana.appspot.com",
+      messagingSenderId: "867019739953",
+      appId: "1:867019739953:web:50ae546cfa5d03a86a1610",
+      measurementId: "G-D2VKN7KP9E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const tableNum = localStorage.getItem("tableNumber") || "-";
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("tableNumber").textContent = tableNum;
+      renderCart();
+    });
+
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+    const cartContainer = document.getElementById("cartItems");
+
+    function renderCart() {
+      cartContainer.innerHTML = "";
+      if (cart.length === 0) {
+        cartContainer.innerHTML = '<p class="text-center text-gray-500">Your cart is empty.</p>';
+        return;
+      }
+
+      cart.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "flex justify-between items-center border rounded-lg p-3 bg-white shadow-sm";
+        div.innerHTML = `
+          <div>
+            <p class="font-medium text-lg">${item.name}</p>
+            <p class="text-gray-500">₹${item.price} × ${item.quantity} = ₹${item.price * item.quantity}</p>
+          </div>
+          <div class="flex gap-2 items-center">
+            <button onclick="updateQuantity(${index}, -1)" class="bg-red-500 text-white px-2 py-1 rounded">-</button>
+            <button onclick="updateQuantity(${index}, 1)" class="bg-green-500 text-white px-2 py-1 rounded">+</button>
+            <button onclick="removeItem(${index})" class="text-sm text-red-600 underline">Remove</button>
+          </div>
+        `;
+        cartContainer.appendChild(div);
+      });
+    }
+
+    window.updateQuantity = function(index, change) {
+      cart[index].quantity += change;
+      if (cart[index].quantity <= 0) {
+        cart.splice(index, 1);
+      }
+      localStorage.setItem("cart", JSON.stringify(cart));
+      renderCart();
+    };
+
+    window.removeItem = function(index) {
+      cart.splice(index, 1);
+      localStorage.setItem("cart", JSON.stringify(cart));
+      renderCart();
+    };
+
+    window.placeOrder = async function() {
+      if (cart.length === 0) {
+        alert("Cart is empty!");
+        return;
+      }
+
+      const order = {
+        table: tableNum,
+        items: cart,
+        time: new Date().toISOString()
+      };
+
+      try {
+        await addDoc(collection(db, "orders"), order);
+        alert("Order placed successfully!");
+        localStorage.removeItem("cart");
+        window.location.href = "thankyou.html";
+      } catch (error) {
+        console.error("Error placing order:", error);
+        alert("Failed to place order. Try again.");
+      }
+    }
+  </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4">
+  <h1 class="text-2xl font-bold text-orange-600 mb-4">🛒 Your Cart</h1>
+  <p class="mb-4 text-gray-700">Table No: <span id="tableNumber" class="font-semibold"></span></p>
+
+  <div id="cartItems" class="space-y-4 mb-24">
+    <!-- Cart items will be injected here -->
+  </div>
+
+  <div class="fixed bottom-4 left-0 right-0 px-4">
+    <button onclick="placeOrder()" class="w-full bg-green-600 text-white py-3 rounded-xl shadow-md hover:bg-green-700">
+      Place Order
+    </button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stall Order Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDJfLljKDcYlGoMODIOLQKbp0vpxsHjupc",
+      authDomain: "chopati-khana.firebaseapp.com",
+      projectId: "chopati-khana",
+      storageBucket: "chopati-khana.appspot.com",
+      messagingSenderId: "867019739953",
+      appId: "1:867019739953:web:50ae546cfa5d03a86a1610",
+      measurementId: "G-D2VKN7KP9E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const ordersContainer = document.getElementById("orders");
+
+    onSnapshot(collection(db, "orders"), (snapshot) => {
+      ordersContainer.innerHTML = "";
+      snapshot.forEach((doc) => {
+        const order = doc.data();
+        const div = document.createElement("div");
+        div.className = "border bg-white p-4 rounded shadow mb-4";
+        div.innerHTML = `
+          <p class="text-sm text-gray-500">Table: <span class="font-bold">${order.table}</span></p>
+          <p class="text-xs text-gray-400">Time: ${new Date(order.time).toLocaleTimeString()}</p>
+          <ul class="mt-2 space-y-1">
+            ${order.items.map(item => `<li>- ${item.name} × ${item.quantity}</li>`).join("")}
+          </ul>
+        `;
+        ordersContainer.appendChild(div);
+      });
+    });
+  </script>
+</head>
+<body class="bg-gray-100 min-h-screen p-4">
+  <h1 class="text-2xl font-bold text-blue-600 mb-4">📦 Incoming Orders (Live)</h1>
+  <div id="orders" class="space-y-4">
+    <!-- Orders will be displayed here -->
+  </div>
+</body>
+</html>

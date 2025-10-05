@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stall Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, updateDoc, doc, getDoc, getDocs, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDJfLljKDcYlGoMODIOLQKbp0vpxsHjupc",
+      authDomain: "chopati-khana.firebaseapp.com",
+      projectId: "chopati-khana",
+      storageBucket: "chopati-khana.appspot.com",
+      messagingSenderId: "867019739953",
+      appId: "1:867019739953:web:50ae546cfa5d03a86a1610",
+      measurementId: "G-D2VKN7KP9E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const stallName = params.get("stall");
+
+    const ordersContainer = document.getElementById("orders");
+    const heading = document.getElementById("stallTitle");
+    heading.textContent = `🍽 Orders for ${stallName}`;
+
+    const audio = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-interface-hint-notification-911.mp3");
+    let latestOrderIds = new Set();
+
+    async function markCompleted(orderId, itemName) {
+      const orderRef = doc(db, "orders", orderId);
+      const snapshot = await getDoc(orderRef);
+      const order = snapshot.data();
+
+      const updatedItems = order.items.map(item => {
+        if (item.stall === stallName && item.name === itemName) {
+          return { ...item, completed: true };
+        }
+        return item;
+      });
+
+      await updateDoc(orderRef, { items: updatedItems });
+    }
+
+    async function clearCompletedOrders() {
+      const snapshot = await getDocs(collection(db, "orders"));
+      console.log("Orders snapshot:", snapshot.docs); // Debugging line
+
+      const batch = writeBatch(db); // Create a batch for deleting
+
+      snapshot.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        const relevantItems = data.items.filter(item => item.stall === stallName);
+
+        console.log("Relevant Items for this order:", relevantItems); // Debugging line
+
+        // Check if all items are marked as completed
+        if (relevantItems.length && relevantItems.every(item => item.completed === true)) {
+          batch.delete(doc(db, "orders", docSnap.id)); // Add to batch
+        }
+      });
+
+      await batch.commit(); // Execute batch deletion
+      console.log("Batch commit complete.");
+    }
+
+    onSnapshot(collection(db, "orders"), (snapshot) => {
+      ordersContainer.innerHTML = "";
+      snapshot.docs.forEach((docSnap) => {
+        const order = docSnap.data();
+        const id = docSnap.id;
+
+        const relevantItems = order.items.filter(item => item.stall === stallName);
+        if (relevantItems.length === 0) return;
+
+        const isAllCompleted = relevantItems.every(item => item.completed);
+
+        if (!latestOrderIds.has(id)) {
+          audio.play();
+          latestOrderIds.add(id);
+        }
+
+        const div = document.createElement("div");
+        div.className = `bg-white p-4 border rounded shadow mb-4 ${isAllCompleted ? 'opacity-50' : ''}`;
+
+        const itemsHtml = relevantItems.map(item => {
+          const total = item.price * item.quantity;
+          return `
+            <li class="flex justify-between items-center">
+              <span>${item.name} × ${item.quantity} = ₹${total}</span>
+              ${item.completed ? '<span class="text-green-600 text-sm">Done</span>' : `<button onclick="markCompleted('${id}', '${item.name}')" class="text-sm text-blue-600 hover:underline">Mark Done</button>`}
+            </li>
+          `;
+        }).join("");
+
+        div.innerHTML = `
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="text-lg font-semibold">Table: ${order.table}</p>
+              <p class="text-sm text-gray-500">${new Date(order.time).toLocaleString()}</p>
+            </div>
+          </div>
+          <ul class="mt-2 pl-4 list-disc space-y-1">${itemsHtml}</ul>
+        `;
+        ordersContainer.appendChild(div);
+      });
+    });
+
+    window.markCompleted = markCompleted;
+    window.clearCompletedOrders = clearCompletedOrders;
+  </script>
+</head>
+<body class="bg-yellow-50 min-h-screen p-6">
+  <h1 id="stallTitle" class="text-2xl font-bold text-orange-600 mb-6"></h1>
+  <div class="mb-4">
+    <button onclick="clearCompletedOrders()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600">Clear Completed Orders</button>
+  </div>
+  <div id="orders" class="space-y-4">
+    <!-- Orders will appear here -->
+  </div>
+</body>
+</html>

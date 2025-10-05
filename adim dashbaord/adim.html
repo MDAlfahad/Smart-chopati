@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, updateDoc, doc, getDoc, getDocs, writeBatch, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDJfLljKDcYlGoMODIOLQKbp0vpxsHjupc",
+      authDomain: "chopati-khana.firebaseapp.com",
+      projectId: "chopati-khana",
+      storageBucket: "chopati-khana.appspot.com",
+      messagingSenderId: "867019739953",
+      appId: "1:867019739953:web:50ae546cfa5d03a86a1610",
+      measurementId: "G-D2VKN7KP9E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const ordersContainer = document.getElementById("orders");
+    const heading = document.getElementById("adminTitle");
+    const pendingOrdersContainer = document.getElementById("pendingOrders");
+    const completedOrdersContainer = document.getElementById("completedOrders");
+    const stallTotalContainer = document.getElementById("stallTotals");
+    heading.textContent = `🍽 All Orders`;
+
+    const audio = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-interface-hint-notification-911.mp3");
+    let latestOrderIds = new Set();
+    let stallTotals = {};
+
+    // Mark item as completed in Firestore
+    async function markCompleted(orderId, itemName) {
+      const orderRef = doc(db, "orders", orderId);
+      const snapshot = await getDoc(orderRef);
+      const order = snapshot.data();
+
+      const updatedItems = order.items.map(item => {
+        if (item.name === itemName) {
+          return { ...item, completed: true };
+        }
+        return item;
+      });
+
+      await updateDoc(orderRef, { items: updatedItems });
+    }
+
+    // Clear completed orders from Firestore
+    async function clearCompletedOrders() {
+      const snapshot = await getDocs(collection(db, "orders"));
+      const batch = writeBatch(db);
+
+      snapshot.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        const relevantItems = data.items;
+
+        // Check if all items are completed
+        if (relevantItems.length && relevantItems.every(item => item.completed === true)) {
+          batch.delete(doc(db, "orders", docSnap.id)); // Add to batch
+        }
+      });
+
+      await batch.commit(); // Execute batch deletion
+      alert('Completed orders cleared.');
+    }
+
+    // Toggle between pending and completed orders
+    function toggleOrders(type) {
+      if (type === 'pending') {
+        pendingOrdersContainer.classList.remove('hidden');
+        completedOrdersContainer.classList.add('hidden');
+      } else {
+        pendingOrdersContainer.classList.add('hidden');
+        completedOrdersContainer.classList.remove('hidden');
+      }
+    }
+
+    // Listen for real-time updates in Firestore orders collection
+    onSnapshot(collection(db, "orders"), (snapshot) => {
+      pendingOrdersContainer.innerHTML = "";
+      completedOrdersContainer.innerHTML = "";
+      stallTotals = {}; // Reset stall totals each time we get the snapshot
+      snapshot.docs.forEach((docSnap) => {
+        const order = docSnap.data();
+        const id = docSnap.id;
+
+        const isAllCompleted = order.items.every(item => item.completed);
+        const relevantItems = order.items;
+
+        // Play notification sound when new order arrives
+        if (!latestOrderIds.has(id)) {
+          audio.play();
+          latestOrderIds.add(id);
+        }
+
+        // Process the total amount per stall
+        relevantItems.forEach(item => {
+          if (!stallTotals[item.stall]) {
+            stallTotals[item.stall] = 0;
+          }
+          if (item.completed) {
+            stallTotals[item.stall] += item.price * item.quantity;
+          }
+        });
+
+
+        //contact details form admin panel 
+        
+        const div = document.createElement("div");
+        div.className = `bg-white p-4 border rounded shadow mb-4 ${isAllCompleted ? 'opacity-50' : ''} cursor-pointer`;
+        div.onclick = () => showOrderDetails(id, relevantItems);
+
+        const itemsHtml = relevantItems.map(item => {
+          const total = item.price * item.quantity;
+          return `
+            <li class="flex justify-between items-center">
+              <span>${item.name} × ${item.quantity} = ₹${total}</span>
+              ${item.completed ? '<span class="text-green-600 text-sm">Done</span>' : `<button onclick="markCompleted('${id}', '${item.name}')" class="text-sm text-blue-600 hover:underline">Mark Done</button>`}
+            </li>
+          `;
+        }).join("");
+
+        div.innerHTML = `
+          <div class="flex justify-between items-center">
+            <div>
+              <p class="text-lg font-semibold">Table: ${order.table}</p>
+              <p class="text-sm text-gray-500">${new Date(order.time).toLocaleString()}</p>
+            </div>
+          </div>
+          <ul class="mt-2 pl-4 list-disc space-y-1">${itemsHtml}</ul>
+        `;
+        
+        if (isAllCompleted) {
+          completedOrdersContainer.appendChild(div);
+        } else {
+          pendingOrdersContainer.appendChild(div);
+        }
+      });
+
+      // Display total calculations for each stall
+      stallTotalContainer.innerHTML = Object.keys(stallTotals).map(stall => {
+        return `
+          <div class="bg-gray-100 p-2 my-2 rounded">
+            <p class="text-lg font-semibold">${stall} - ₹${stallTotals[stall]}</p>
+          </div>
+        `;
+      }).join('');
+    });
+
+    // Show detailed order view when clicked
+    function showOrderDetails(orderId, items) {
+      const orderDiv = document.getElementById(orderId);
+      orderDiv.classList.toggle('max-h-0');
+      orderDiv.classList.toggle('max-h-screen');
+    }
+
+    // Make the functions accessible globally
+    window.markCompleted = markCompleted;
+    window.clearCompletedOrders = clearCompletedOrders;
+    window.toggleOrders = toggleOrders;
+  </script>
+</head>
+<body class="bg-yellow-50 min-h-screen p-6">
+  <h1 id="adminTitle" class="text-2xl font-bold text-orange-600 mb-6"></h1>
+  
+  <!-- Buttons to toggle between completed and pending orders -->
+  <div class="mb-4">
+    <button onclick="toggleOrders('pending')" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 mr-4">Pending Orders</button>
+    <button onclick="toggleOrders('completed')" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Completed Orders</button>
+  </div>
+
+  <!-- Total calculations for each stall -->
+  <div id="stallTotals" class="mb-4">
+    <!-- Stall totals will be displayed here -->
+  </div>
+
+  <!-- Pending Orders -->
+  <div id="pendingOrders" class="space-y-4">
+    <!-- Pending orders will be displayed here -->
+  </div>
+
+  <!-- Completed Orders -->
+  <div id="completedOrders" class="space-y-4 hidden">
+    <!-- Completed orders will be displayed here -->
+  </div>
+
+  <!-- Button to clear completed orders -->
+  <div class="mb-4">
+    <button onclick="clearCompletedOrders()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600">
+      Clear Completed Orders
+    </button>
+  </div>
+</body>
+</html>
